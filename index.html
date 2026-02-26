@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Prism Clicker</title>
+    <style>
+        body { margin:0; background:#111; font-family:Arial, sans-serif; overflow:hidden; }
+        #topBar { position:fixed; top:0; left:0; width:100%; height:60px; background:black; display:flex; align-items:center; justify-content:center; color:white; font-size:24px; font-weight:bold; z-index:10; }
+        #shop { position:fixed; right:0; top:60px; width:240px; height:calc(100%-60px); background:#1a1a1a; border-left:2px solid #333; padding:15px; color:white; display:flex; flex-direction:column; bottom: 0; }
+        #shop h2 { text-align:center; margin-top:0; }
+        .shopItem { display:flex; align-items:center; background:#222; padding:10px; margin-bottom:15px; border-radius:10px; cursor:pointer; transition:0.2s; }
+        .shopItem:hover { background:#333; }
+        .itemIcon { width:60px; height:60px; border-radius:50%; border:2px solid white; display:flex; align-items:center; justify-content:center; overflow:hidden; margin-right:10px; background:#111; }
+        .itemIcon img { width:100%; height:100%; object-fit:contain; display:block; }
+        .itemInfo { font-size:14px; }
+        #prism { position:fixed; width:200px; height:200px; top:50%; left:50%; transform:translate(-50%,-50%); cursor:pointer; transition:transform 0.1s ease; z-index:5; }
+        #prism:active { transform:translate(-50%,-50%) scale(0.95); }
+        #prismShape { width:100%; height:100%; background:linear-gradient(45deg, red, orange, yellow, green, blue, indigo, violet); clip-path:polygon(50% 0%, 100% 100%, 0% 100%); }
+        .floating { position:absolute; color:white; font-weight:bold; pointer-events:none; animation:floatUp 0.8s ease-out forwards; z-index:9999; }
+        @keyframes floatUp { from {opacity:1; transform:translateY(0);} to {opacity:0; transform:translateY(-50px);} }
+    </style>
+</head>
+<body>
+
+<div id="topBar"><span id="score">0</span></div>
+
+<div id="shop">
+    <h2>Shop</h2>
+
+    <div class="shopItem" id="cursorUpgrade">
+        <div class="itemIcon"><img src="cursor.png" alt="Cursor"></div>
+        <div class="itemInfo"><strong>Cursor</strong><br>+1 per click<br>Cost: 25<br>Owned: <span id="cursorCount">0</span></div>
+    </div>
+
+    <div class="shopItem" id="autoPrismUpgrade">
+        <div class="itemIcon"><img src="autoprism.png" alt="Auto Prism"></div>
+        <div class="itemInfo"><strong>Auto Prism</strong><br>+1 per second<br>Cost: 100<br>Owned: <span id="autoPrismCount">0</span></div>
+    </div>
+
+    <div class="shopItem" id="prismFarmUpgrade">
+        <div class="itemIcon"><img src="prismfarm.png" alt="Prism Farm"></div>
+        <div class="itemInfo"><strong>Prism Farm</strong><br>+10 per second<br>Cost: 500<br>Owned: <span id="prismFarmCount">0</span></div>
+    </div>
+
+    <div class="shopItem" id="prismMineUpgrade">
+        <div class="itemIcon"><img src="prismmine.png" alt="Prism Mine"></div>
+        <div class="itemInfo"><strong>Prism Mine</strong><br>+100 per second<br>Cost: 5000<br>Owned: <span id="prismMineCount">0</span></div>
+    </div>
+
+    <div class="shopItem" id="prismFactoryUpgrade">
+        <div class="itemIcon"><img src="prismfactory.png" alt="Prism Factory"></div>
+        <div class="itemInfo"><strong>Prism Factory</strong><br>+7500 per second<br>Cost: 100K<br>Owned: <span id="prismFactoryCount">0</span></div>
+    </div>
+
+    <div class="shopItem" id="prismPotionUpgrade">
+        <div class="itemIcon"><img src="prismpotion.png" alt="Prism Potion"></div>
+        <div class="itemInfo"><strong>Prism Potion</strong><br>+20,000 per second<br>Cost: 1M<br>Owned: <span id="prismPotionCount">0</span></div>
+    </div>
+
+</div>
+
+<div id="prism"><div id="prismShape"></div></div>
+
+<script>
+let score=0, clickPower=1;
+let cursorCount=0, autoPrismCount=0, prismFarmCount=0, prismMineCount=0, prismFactoryCount=0, prismPotionCount=0;
+let cursorCost=25, autoPrismCost=100, prismFarmCost=500, prismMineCost=5000, prismFactoryCost=100000, prismPotionCost=1000000;
+let autoIntervalActive=false;
+
+const scoreDisplay = document.getElementById("score");
+const prism = document.getElementById("prism");
+
+const cursorUpgrade = document.getElementById("cursorUpgrade");
+const autoPrismUpgrade = document.getElementById("autoPrismUpgrade");
+const prismFarmUpgrade = document.getElementById("prismFarmUpgrade");
+const prismMineUpgrade = document.getElementById("prismMineUpgrade");
+const prismFactoryUpgrade = document.getElementById("prismFactoryUpgrade");
+const prismPotionUpgrade = document.getElementById("prismPotionUpgrade");
+
+const cursorCountDisplay = document.getElementById("cursorCount");
+const autoPrismCountDisplay = document.getElementById("autoPrismCount");
+const prismFarmCountDisplay = document.getElementById("prismFarmCount");
+const prismMineCountDisplay = document.getElementById("prismMineCount");
+const prismFactoryCountDisplay = document.getElementById("prismFactoryCount");
+const prismPotionCountDisplay = document.getElementById("prismPotionCount");
+
+// ===== SAVE/LOAD =====
+function saveGame(){
+    localStorage.setItem("prismClickerSave", JSON.stringify({
+        score, clickPower,
+        cursorCount, autoPrismCount, prismFarmCount,
+        prismMineCount, prismFactoryCount, prismPotionCount
+    }));
+}
+function loadGame(){
+    const saved = localStorage.getItem("prismClickerSave");
+    if(saved){
+        const data = JSON.parse(saved);
+        score = data.score||0;
+        clickPower = data.clickPower||1;
+        cursorCount = data.cursorCount||0;
+        autoPrismCount = data.autoPrismCount||0;
+        prismFarmCount = data.prismFarmCount||0;
+        prismMineCount = data.prismMineCount||0;
+        prismFactoryCount = data.prismFactoryCount||0;
+        prismPotionCount = data.prismPotionCount||0;
+
+        scoreDisplay.innerText=score;
+        cursorCountDisplay.innerText=cursorCount;
+        autoPrismCountDisplay.innerText=autoPrismCount;
+        prismFarmCountDisplay.innerText=prismFarmCount;
+        prismMineCountDisplay.innerText=prismMineCount;
+        prismFactoryCountDisplay.innerText=prismFactoryCount;
+        prismPotionCountDisplay.innerText=prismPotionCount;
+    }
+}
+
+// ===== PRISM CLICK =====
+prism.onclick = function(e){
+    score += clickPower;
+    scoreDisplay.innerText = score;
+
+    const plus = document.createElement("div");
+    plus.innerText = "+"+clickPower;
+    plus.className="floating";
+    plus.style.left = e.pageX+"px";
+    plus.style.top = e.pageY+"px";
+    document.body.appendChild(plus);
+    setTimeout(()=>plus.remove(),800);
+
+    saveGame();
+};
+
+// ===== AUTO PRISMS =====
+function startAutoPrisms(){
+    if(!autoIntervalActive){
+        autoIntervalActive=true;
+        setInterval(()=>{
+            const total = autoPrismCount + prismFarmCount*10 + prismMineCount*100 + prismFactoryCount*7500 + prismPotionCount*20000;
+            score += total;
+            scoreDisplay.innerText=score;
+            saveGame();
+        },1000);
+    }
+}
+
+// ===== BUY FUNCTIONS =====
+cursorUpgrade.onclick = function(){ if(score>=cursorCost){ score-=cursorCost; clickPower+=1; cursorCount++; cursorCountDisplay.innerText=cursorCount; scoreDisplay.innerText=score; saveGame(); } };
+autoPrismUpgrade.onclick = function(){ if(score>=autoPrismCost){ score-=autoPrismCost; autoPrismCount++; autoPrismCountDisplay.innerText=autoPrismCount; scoreDisplay.innerText=score; startAutoPrisms(); saveGame(); } };
+prismFarmUpgrade.onclick = function(){ if(score>=prismFarmCost){ score-=prismFarmCost; prismFarmCount++; prismFarmCountDisplay.innerText=prismFarmCount; scoreDisplay.innerText=score; startAutoPrisms(); saveGame(); } };
+prismMineUpgrade.onclick = function(){ if(score>=prismMineCost){ score-=prismMineCost; prismMineCount++; prismMineCountDisplay.innerText=prismMineCount; scoreDisplay.innerText=score; startAutoPrisms(); saveGame(); } };
+prismFactoryUpgrade.onclick = function(){ if(score>=prismFactoryCost){ score-=prismFactoryCost; prismFactoryCount++; prismFactoryCountDisplay.innerText=prismFactoryCount; scoreDisplay.innerText=score; startAutoPrisms(); saveGame(); } };
+prismPotionUpgrade.onclick = function(){ if(score>=prismPotionCost){ score-=prismPotionCost; prismPotionCount++; prismPotionCountDisplay.innerText=prismPotionCount; scoreDisplay.innerText=score; startAutoPrisms(); saveGame(); } };
+
+// ===== INIT =====
+loadGame();
+startAutoPrisms();
+</script>
+</body>
+</html>
